@@ -4,17 +4,33 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MedicineBrowser } from "@/components/MedicineBrowser";
 import { MedicineListSkeleton } from "@/components/ui/Skeleton";
-import { getDummyMedicines } from "@/lib/dummy-catalog";
+import { fetchPublicMedicines, fetchPublicStore } from "@/lib/api/public";
 import { formatShortDate } from "@/lib/format";
-import { MOCK_STORE } from "@/lib/mock-data";
 
 export const metadata: Metadata = {
-  title: `Medicines — ${MOCK_STORE.name}`,
-  description: `Search available medicines, pricing, and stock status at ${MOCK_STORE.name}.`,
+  title: "Medicines — Kanpur Medical Store",
+  description:
+    "Search available medicines, pricing, and live stock status at Kanpur Medical Store.",
 };
 
-export default function MedicinesPage() {
-  const medicines = getDummyMedicines(2000);
+interface MedicinesPageProps {
+  searchParams: Promise<{ q?: string }>;
+}
+
+export default async function MedicinesPage({
+  searchParams,
+}: MedicinesPageProps) {
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim() : "";
+
+  const [store, initialPage] = await Promise.all([
+    fetchPublicStore(),
+    fetchPublicMedicines({ q: query, limit: 20 }).catch(() => ({
+      medicines: [],
+      nextCursor: null,
+      limit: 20,
+    })),
+  ]);
 
   return (
     <div className="mx-auto max-w-[960px] pt-8 pb-10 sm:pt-12 sm:pb-14">
@@ -30,16 +46,19 @@ export default function MedicinesPage() {
         Medicines &amp; Stock
       </h1>
       <p className="tabular mt-1.5 text-[14px] font-medium text-[#5B6472]">
-        Stock last verified {formatShortDate(MOCK_STORE.stockVerifiedAt)} ·
-        2,000 dummy SKUs loaded for pagination &amp; search testing
+        {store?.stockVerifiedAt
+          ? `Stock last verified ${formatShortDate(store.stockVerifiedAt)} · Live catalog from database`
+          : "Live catalog from database"}
       </p>
 
       <div className="mt-6">
         <Suspense fallback={<MedicineListSkeleton rows={10} />}>
           <MedicineBrowser
-            initialMedicines={medicines}
-            storeType={MOCK_STORE.type}
-            showQuantity={MOCK_STORE.settings.showQuantity}
+            initialMedicines={initialPage.medicines}
+            initialNextCursor={initialPage.nextCursor}
+            initialQuery={query}
+            storeType={store?.type ?? "retail"}
+            showQuantity={store?.settings.showQuantity ?? false}
           />
         </Suspense>
       </div>

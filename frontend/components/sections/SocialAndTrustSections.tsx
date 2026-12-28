@@ -11,9 +11,14 @@ import {
   Star,
 } from "lucide-react";
 import { FAQ_ITEMS, TESTIMONIALS } from "@/data/catalog";
+import type { PublicStoreDisclosure } from "@/lib/types";
 import { StoreMapSection } from "./StoreMapSection";
 
-export function SocialAndTrustSections() {
+interface SocialAndTrustSectionsProps {
+  store: PublicStoreDisclosure | null;
+}
+
+export function SocialAndTrustSections({ store }: SocialAndTrustSectionsProps) {
   const [activeTestimonialIdx, setActiveTestimonialIdx] = useState(0);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0]!.id);
 
@@ -128,7 +133,7 @@ export function SocialAndTrustSections() {
       </section>
 
       {/* 8. Store Location Map & Visit Details */}
-      <StoreMapSection />
+      {store && <StoreMapSection store={store} />}
 
       {/* 9. FAQ Accordion */}
       <section id="faq" className="mx-auto max-w-[1380px] pt-16">

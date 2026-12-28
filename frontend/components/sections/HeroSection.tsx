@@ -13,15 +13,18 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { formatShortDate } from "@/lib/format";
-import { MOCK_STORE } from "@/lib/mock-data";
+import type { PublicStoreDisclosure } from "@/lib/types";
+
+interface HeroSectionProps {
+  store: PublicStoreDisclosure | null;
+}
 
 /**
  * Scroll-choreographed hero inspired by the Wingify pinned experience scene
  * and refined Monarch-style dashboard card aesthetic, adapted cleanly for
  * Kanpur Medical Store (no stock portrait, zero global CSS leakage).
  */
-export function HeroSection() {
-  const store = MOCK_STORE;
+export function HeroSection({ store }: HeroSectionProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -116,7 +119,7 @@ export function HeroSection() {
           <p className="inline-flex items-center gap-1.5 rounded-full border border-[#1B3B5C]/15 bg-white/80 px-3.5 py-1 text-[12px] font-semibold text-[#1B3B5C] backdrop-blur-sm sm:text-[13px]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span className="tabular">
-              UP FSDA Licensed · {store.licences[0]?.number}
+              UP FSDA Licensed · {store?.licences[0]?.number ?? "Active Licence"}
             </span>
           </p>
 
@@ -129,7 +132,7 @@ export function HeroSection() {
           </h1>
 
           <p className="mx-auto mt-4 max-w-[600px] text-[15px] leading-[1.6] text-[#4B5563] sm:text-[17px]">
-            {store.name} publishes weekly verified stock, active drug licence
+            {store?.name ?? "Kanpur Medical Store"} publishes weekly verified stock, active drug licence
             records, and appointed pharmacist details—all transparent before you
             step up to the counter.
           </p>
@@ -170,7 +173,7 @@ export function HeroSection() {
                   Live Transparency Overview
                 </p>
                 <p className="mt-0.5 text-[18px] font-bold text-[#111827]">
-                  {store.name}
+                  {store?.name ?? "Kanpur Medical Store"}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF3F7] px-3 py-1 text-[11px] font-bold text-[#1B3B5C]">
@@ -238,7 +241,7 @@ export function HeroSection() {
                     Drug Licence (Form 20)
                   </p>
                   <p className="tabular truncate text-[13px] font-bold text-[#111827]">
-                    {store.licences[0]?.number}
+                    {store?.licences[0]?.number ?? "Pending"}
                   </p>
                 </div>
               </div>
@@ -260,7 +263,7 @@ export function HeroSection() {
                     Last Stock Check
                   </p>
                   <p className="tabular text-[13px] font-bold text-[#111827]">
-                    {formatShortDate(store.stockVerifiedAt)}
+                    {store?.stockVerifiedAt ? formatShortDate(store.stockVerifiedAt) : "Not verified"}
                   </p>
                 </div>
               </div>
@@ -279,10 +282,10 @@ export function HeroSection() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-bold text-[#111827]">
-                    {store.pharmacist?.name}
+                    {store?.pharmacist?.name ?? "—"}
                   </p>
                   <p className="tabular text-[11px] font-medium text-[#5B6472]">
-                    Reg. {store.pharmacist?.registrationNumber}
+                    Reg. {store?.pharmacist?.registrationNumber ?? "—"}
                   </p>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronDown, MapPin, Menu, Search, X } from "lucide-react";
@@ -10,8 +10,9 @@ import {
   CategoryId,
   SERVICE_LOCATIONS,
 } from "@/data/catalog";
-import { getDummyMedicines } from "@/lib/dummy-catalog";
+import { fetchPublicMedicines } from "@/lib/api/public";
 import { formatPaiseToRupees } from "@/lib/format";
+import type { PublicMedicine } from "@/lib/types";
 import { useStore } from "@/components/commerce/StoreProvider";
 
 const NAV_LINKS = [
@@ -76,22 +77,32 @@ export function SiteHeader() {
       : (CATALOG_CATEGORIES.find((c) => c.id === selectedCategory)?.name ??
         "All Categories");
 
-  const liveResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    const catalog = getDummyMedicines(2000);
-    // Strict start-of-name prefix matching so typing "e" matches Electral/Ecosprin, not Paracetamol
-    return catalog
-      .filter((p) => {
-        const brand = p.brandName.toLowerCase();
-        const generic = p.genericName.toLowerCase();
-        const sku = p.sku.toLowerCase();
-        return (
-          brand.startsWith(q) || generic.startsWith(q) || sku.startsWith(q)
-        );
-      })
-      .slice(0, 6);
+  const [liveResults, setLiveResults] = useState<PublicMedicine[]>([]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchPublicMedicines({ q, limit: 6, signal: controller.signal })
+        .then((res) => setLiveResults(res.medicines))
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setLiveResults([]);
+          }
+        });
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
+
+  const visibleResults = searchQuery.trim() ? liveResults : [];
 
   const handleCategoryPick = (catId: CategoryId) => {
     setSelectedCategory(catId);
@@ -219,13 +230,13 @@ export function SiteHeader() {
           {/* Instant live search dropdown (prefix match against 2,000 medicines) */}
           {isSearchFocused && searchQuery.trim().length > 0 && (
             <div className="absolute top-12 right-0 left-0 z-50 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-lg">
-              {liveResults.length === 0 ? (
+              {visibleResults.length === 0 ? (
                 <div className="px-4 py-5 text-sm text-[#5B6472]">
                   No medicines starting with &ldquo;{searchQuery}&rdquo;.
                 </div>
               ) : (
                 <ul className="divide-y divide-[#E5E7EB]">
-                  {liveResults.map((item) => (
+                  {visibleResults.map((item) => (
                     <li key={item.id}>
                       <Link
                         href={`/medicines?q=${encodeURIComponent(item.brandName)}`}

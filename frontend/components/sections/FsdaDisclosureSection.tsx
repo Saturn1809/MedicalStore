@@ -8,14 +8,31 @@ import {
   UserCheck,
 } from "lucide-react";
 import { formatAddress, formatShortDate } from "@/lib/format";
-import { MOCK_STORE } from "@/lib/mock-data";
+import type { PublicStoreDisclosure } from "@/lib/types";
+
+interface FsdaDisclosureSectionProps {
+  store: PublicStoreDisclosure | null;
+}
 
 /**
  * UP FSDA 2026 licence & compliance disclosure placed immediately below the hero
  * using the two-column bento/stacked-tile layout.
  */
-export function FsdaDisclosureSection() {
-  const store = MOCK_STORE;
+export function FsdaDisclosureSection({ store }: FsdaDisclosureSectionProps) {
+  if (!store) {
+    return (
+      <section
+        id="up-fsda-disclosure"
+        className="mx-auto max-w-[1380px] pt-14"
+      >
+        <div className="rounded-3xl border border-[#E5E7EB] bg-[#F6F7F8] p-8 text-center text-[14px] text-[#5B6472]">
+          UP FSDA disclosure details are temporarily unavailable. Please ensure
+          the backend API is connected and reachable.
+        </div>
+      </section>
+    );
+  }
+
   const primaryLicence = store.licences[0];
   const secondaryLicence = store.licences[1];
 

@@ -1,13 +1,16 @@
 import { Clock, MapPin, Phone } from "lucide-react";
 import { buildDirectionsUrl, formatAddress } from "@/lib/format";
-import { MOCK_STORE } from "@/lib/mock-data";
+import type { PublicStoreDisclosure } from "@/lib/types";
+
+interface StoreMapSectionProps {
+  store: PublicStoreDisclosure;
+}
 
 /**
  * Embedded interactive Google Map showing the licensed pharmacy premises,
  * paired with address, hours, phone, and a direct directions link.
  */
-export function StoreMapSection() {
-  const store = MOCK_STORE;
+export function StoreMapSection({ store }: StoreMapSectionProps) {
   const directionsUrl = buildDirectionsUrl(store.name, store.address);
   const mapQuery = `${store.name}, ${formatAddress(store.address)}, Uttar Pradesh`;
   const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;

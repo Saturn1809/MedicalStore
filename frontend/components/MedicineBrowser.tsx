@@ -1,51 +1,61 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { fetchPublicMedicines } from "@/lib/api/public";
 import { formatPaiseToRupees } from "@/lib/format";
-import { PublicMedicine, StoreType } from "@/lib/types";
-import { usePharmacyStore } from "@/store/usePharmacyStore";
-import { Pagination } from "@/components/ui/Pagination";
+import type { PublicMedicine, StoreType } from "@/lib/types";
 import { MedicineListSkeleton } from "@/components/ui/Skeleton";
 
 interface MedicineBrowserProps {
   initialMedicines: PublicMedicine[];
+  initialNextCursor: string | null;
+  initialQuery?: string;
   storeType: StoreType;
   showQuantity: boolean;
 }
 
+const PAGE_SIZE_OPTIONS = [20, 40, 60] as const;
+
 /**
- * Full-width divided medicine list with:
- * - Zustand-managed pagination, pageSize, and search query
- * - Debounced search synced with ?q=
- * - Skeleton loader transition during search / page changes
- * - Strict UP FSDA retail vs hospital (PTR/PTC) visibility rules
+ * Backend-driven medicine browser using live cursor pagination and debounced
+ * search against `GET /api/v1/public/stores/:slug/medicines`.
  */
 export function MedicineBrowser({
   initialMedicines,
+  initialNextCursor,
+  initialQuery = "",
   storeType,
   showQuantity,
 }: MedicineBrowserProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialQ = searchParams.get("q") ?? "";
+  const urlQ = searchParams.get("q") ?? initialQuery;
 
-  const { page, pageSize, setPage, setPageSize } = usePharmacyStore();
-  const [prevUrlQ, setPrevUrlQ] = useState(initialQ);
-  const [inputValue, setInputValue] = useState(initialQ);
-  const [query, setQuery] = useState(initialQ);
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ);
+  const [inputValue, setInputValue] = useState(urlQ);
+  const [query, setQuery] = useState(urlQ);
+  const [pageSize, setPageSize] = useState<number>(20);
+  const [items, setItems] = useState<PublicMedicine[]>(initialMedicines);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([]);
+  const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const listTopRef = useRef<HTMLDivElement>(null);
+  const didMountRef = useRef(false);
 
   // Sync local search state when navigating to a new /medicines?q=... URL while mounted
-  if (initialQ !== prevUrlQ) {
-    setPrevUrlQ(initialQ);
-    setInputValue(initialQ);
-    setQuery(initialQ);
+  if (urlQ !== prevUrlQ) {
+    setPrevUrlQ(urlQ);
+    setInputValue(urlQ);
+    setQuery(urlQ);
+    setCursorStack([]);
+    setCurrentCursor(null);
   }
 
-  // 250ms debounce + URL ?q= sync + subtle skeleton feedback
+  // 250ms debounce for typing -> updates active query & URL ?q=
   useEffect(() => {
     const trimmed = inputValue.trim();
     if (trimmed === query) return;
@@ -53,8 +63,8 @@ export function MedicineBrowser({
     const timer = setTimeout(() => {
       setQuery(trimmed);
       setPrevUrlQ(trimmed);
-      setPage(1);
-      setIsLoading(false);
+      setCursorStack([]);
+      setCurrentCursor(null);
 
       const params = new URLSearchParams(searchParams.toString());
       if (trimmed) {
@@ -69,51 +79,69 @@ export function MedicineBrowser({
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [inputValue, query, router, searchParams, setPage]);
+  }, [inputValue, query, router, searchParams]);
 
-  const filtered = useMemo(() => {
-    const needle = query.toLowerCase();
-    if (!needle) return initialMedicines;
-    // Anchored prefix matching so typing "e" returns Electral/Ecosprin/Eltroxin
-    // instead of every medicine containing the letter "e"
-    return initialMedicines.filter((med) => {
-      const brand = med.brandName.toLowerCase();
-      const generic = med.genericName.toLowerCase();
-      const sku = med.sku.toLowerCase();
-      const mfg = med.manufacturer.toLowerCase();
-      return (
-        brand.startsWith(needle) ||
-        generic.startsWith(needle) ||
-        sku.startsWith(needle) ||
-        (needle.length >= 3 && mfg.includes(needle))
-      );
-    });
-  }, [initialMedicines, query]);
+  // Fetch from live backend API whenever query, cursor, or pageSize changes
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, safePage, pageSize]);
+    const controller = new AbortController();
+    Promise.resolve()
+      .then(() => {
+        if (!controller.signal.aborted) {
+          setIsLoading(true);
+          setError(null);
+        }
+        return fetchPublicMedicines({
+          q: query,
+          cursor: currentCursor,
+          limit: pageSize,
+          signal: controller.signal,
+        });
+      })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setItems(res.medicines);
+        setNextCursor(res.nextCursor);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setError("Unable to load medicines from the backend right now.");
+        setItems([]);
+        setNextCursor(null);
+        setIsLoading(false);
+      });
 
-  const handlePageChange = (nextPage: number) => {
-    setIsLoading(true);
-    setPage(nextPage);
+    return () => controller.abort();
+  }, [query, currentCursor, pageSize]);
+
+  const handleNextPage = () => {
+    if (!nextCursor) return;
+    setCursorStack((prev) => [...prev, currentCursor]);
+    setCurrentCursor(nextCursor);
     listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setTimeout(() => setIsLoading(false), 180);
+  };
+
+  const handlePrevPage = () => {
+    if (cursorStack.length === 0) return;
+    const prevStack = cursorStack.slice(0, -1);
+    const prevCursor = cursorStack[cursorStack.length - 1] ?? null;
+    setCursorStack(prevStack);
+    setCurrentCursor(prevCursor);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handlePageSizeChange = (nextSize: number) => {
-    setIsLoading(true);
     setPageSize(nextSize);
-    setTimeout(() => setIsLoading(false), 180);
+    setCursorStack([]);
+    setCurrentCursor(null);
   };
 
-  const handleSearchInput = (val: string) => {
-    setInputValue(val);
-    setIsLoading(val.trim() !== query);
-  };
+  const currentPageNumber = cursorStack.length + 1;
 
   return (
     <div ref={listTopRef}>
@@ -131,7 +159,7 @@ export function MedicineBrowser({
             id="medicine-search"
             type="search"
             value={inputValue}
-            onChange={(e) => handleSearchInput(e.target.value)}
+            onChange={(e) => setInputValue(e.target.value)}
             placeholder="Search brand, generic, manufacturer, or SKU"
             maxLength={60}
             className="h-12 w-full rounded-full border border-[#E5E7EB] bg-[#F6F7F8] pr-12 pl-11 text-[15px] text-[#111827] placeholder:text-[#5B6472] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
@@ -139,7 +167,7 @@ export function MedicineBrowser({
           {inputValue && (
             <button
               type="button"
-              onClick={() => handleSearchInput("")}
+              onClick={() => setInputValue("")}
               aria-label="Clear search"
               className="absolute right-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[#5B6472] hover:text-[#111827]"
             >
@@ -149,17 +177,47 @@ export function MedicineBrowser({
         </div>
       </div>
 
-      {/* Results count */}
-      <p className="tabular mt-3 mb-2.5 text-[14px] font-medium leading-[20px] text-[#5B6472]">
-        {filtered.length.toLocaleString("en-IN")}{" "}
-        {filtered.length === 1 ? "medicine" : "medicines"}
-        {query ? ` matching “${query}”` : " in catalog"}
-      </p>
+      {/* Results meta & page size */}
+      <div className="mt-3 mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <p className="tabular text-[14px] font-medium leading-[20px] text-[#5B6472]">
+          Showing {items.length} {items.length === 1 ? "medicine" : "medicines"}
+          {query ? ` matching “${query}”` : ""} · Page {currentPageNumber}
+        </p>
 
-      {/* Skeleton / Empty / List */}
+        <div className="flex items-center gap-1.5 text-[12px] text-[#5B6472]">
+          <span>Per page:</span>
+          {PAGE_SIZE_OPTIONS.map((size) => (
+            <button
+              key={size}
+              type="button"
+              onClick={() => handlePageSizeChange(size)}
+              className={`rounded-full px-2.5 py-1 font-semibold transition-colors ${
+                pageSize === size
+                  ? "bg-[#1B3B5C] text-white"
+                  : "bg-[#F6F7F8] text-[#5B6472] hover:bg-[#EEF3F7] hover:text-[#1B3B5C]"
+              }`}
+            >
+              {size}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Skeleton / Error / Empty / List */}
       {isLoading ? (
         <MedicineListSkeleton rows={Math.min(pageSize, 8)} />
-      ) : pageItems.length === 0 ? (
+      ) : error ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-10 text-center">
+          <p className="text-[15px] font-semibold text-[#B42318]">{error}</p>
+          <button
+            type="button"
+            onClick={() => setPageSize((s) => s)}
+            className="mt-3 inline-flex h-10 items-center rounded-full border border-[#B42318] px-5 text-[13px] font-semibold text-[#B42318] hover:bg-white"
+          >
+            Retry
+          </button>
+        </div>
+      ) : items.length === 0 ? (
         <div className="rounded-2xl border border-[#E5E7EB] bg-white px-5 py-12 text-center">
           <p className="text-[16px] font-semibold text-[#111827]">
             No medicine matches that name
@@ -170,7 +228,7 @@ export function MedicineBrowser({
           {inputValue && (
             <button
               type="button"
-              onClick={() => handleSearchInput("")}
+              onClick={() => setInputValue("")}
               className="mt-4 inline-flex h-11 items-center rounded-full border border-[#1B3B5C] px-6 text-[14px] font-semibold text-[#1B3B5C] hover:bg-[#EEF3F7]"
             >
               Clear search
@@ -179,7 +237,7 @@ export function MedicineBrowser({
         </div>
       ) : (
         <ul className="divide-y divide-[#E5E7EB] overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
-          {pageItems.map((med) => (
+          {items.map((med) => (
             <li
               key={med.id}
               className="flex items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#F6F7F8]/70"
@@ -237,14 +295,34 @@ export function MedicineBrowser({
         </ul>
       )}
 
-      <Pagination
-        page={safePage}
-        totalPages={totalPages}
-        totalItems={filtered.length}
-        pageSize={pageSize}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
-      />
+      {/* Cursor pagination controls */}
+      {(cursorStack.length > 0 || nextCursor) && (
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={cursorStack.length === 0 || isLoading}
+            onClick={handlePrevPage}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 text-[13px] font-semibold text-[#111827] hover:border-[#1B3B5C] hover:text-[#1B3B5C] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>Previous</span>
+          </button>
+
+          <span className="tabular text-[13px] font-medium text-[#5B6472]">
+            Page {currentPageNumber}
+          </span>
+
+          <button
+            type="button"
+            disabled={!nextCursor || isLoading}
+            onClick={handleNextPage}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 text-[13px] font-semibold text-[#111827] hover:border-[#1B3B5C] hover:text-[#1B3B5C] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span>Next</span>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

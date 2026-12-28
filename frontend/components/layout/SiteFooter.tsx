@@ -4,14 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { MOCK_STORE } from "@/lib/mock-data";
+import type { PublicStoreDisclosure } from "@/lib/types";
 
-export function SiteFooter() {
+interface SiteFooterProps {
+  store: PublicStoreDisclosure | null;
+}
+
+export function SiteFooter({ store }: SiteFooterProps) {
   const pathname = usePathname();
 
   if (pathname.startsWith("/admin")) {
     return null;
   }
+
+  const storeName = store?.name ?? "Kanpur Medical Store";
+  const primaryLicence = store?.licences[0]?.number;
 
   return (
     <footer className="mt-16 border-t border-[#E5E7EB] bg-[#F6F7F8] pb-24 lg:pb-0">
@@ -25,7 +32,7 @@ export function SiteFooter() {
             >
               <BrandLogo size="md" />
               <span className="text-[18px] font-bold tracking-[-0.025em]">
-                Kanpur <span className="text-[#1B3B5C]">Medical Store</span>
+                {storeName}
               </span>
             </Link>
             <p className="text-[13px] leading-relaxed text-[#5B6472]">
@@ -33,10 +40,12 @@ export function SiteFooter() {
               pharmacist-verified prescriptions, and transparent stock
               disclosure.
             </p>
-            <p className="tabular flex items-center gap-2 text-[12px] font-medium text-[#1B3B5C]">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              Licence: {MOCK_STORE.licences[0]?.number}
-            </p>
+            {primaryLicence && (
+              <p className="tabular flex items-center gap-2 text-[12px] font-medium text-[#1B3B5C]">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                Licence: {primaryLicence}
+              </p>
+            )}
           </div>
 
           {/* Pharmacy Links */}
@@ -100,7 +109,7 @@ export function SiteFooter() {
 
         <div className="mt-10 flex flex-col gap-3 border-t border-[#E5E7EB] pt-6 text-[12px] text-[#5B6472] sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © 2026 {MOCK_STORE.name}. Prescription (Rx) verification by a
+            © 2026 {storeName}. Prescription (Rx) verification by a
             registered pharmacist is required before dispensing controlled or
             prescription medications. Information displayed is not a substitute
             for medical diagnosis.

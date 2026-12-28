@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   FileBadge2,
@@ -10,10 +11,31 @@ import {
   Users,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { MOCK_STORE } from "@/lib/mock-data";
+import { apiRequest } from "@/lib/api/client";
+import type { PublicStoreDisclosure } from "@/lib/types";
 
 export default function AdminMorePage() {
-  const store = MOCK_STORE;
+  const [store, setStore] = useState<PublicStoreDisclosure | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ store: PublicStoreDisclosure }>("/store")
+      .then((res) => {
+        if (!active) return;
+        setStore(res.data.store);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Sign in at /admin/login to view live store settings.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <AdminShell
@@ -21,6 +43,15 @@ export default function AdminMorePage() {
       subtitle="Licences, pharmacist consent, staff & counter QR"
       role="owner"
     >
+      {error && (
+        <div className="mb-4 rounded-2xl border border-[#1B3B5C]/20 bg-[#EEF3F7] px-4 py-3 text-[13px] text-[#1B3B5C]">
+          {error}{" "}
+          <Link href="/admin/login" className="font-bold underline">
+            Sign in
+          </Link>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
           <div className="flex items-center gap-3">
@@ -31,17 +62,22 @@ export default function AdminMorePage() {
               <h2 className="text-[16px] font-bold text-[#111827]">
                 Store Profile
               </h2>
-              <p className="text-[12px] text-[#5B6472]">{store.name}</p>
+              <p className="text-[12px] text-[#5B6472]">
+                {loading ? "Loading..." : (store?.name ?? "Unavailable")}
+              </p>
             </div>
           </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#5B6472]">
-            Type: <strong className="text-[#111827] capitalize">{store.type}</strong>
-            <br />
-            Public quantities:{" "}
-            <strong className="text-[#111827]">
-              {store.settings.showQuantity ? "Shown" : "In stock / Out only"}
-            </strong>
-          </p>
+          {store && (
+            <p className="mt-3 text-[13px] leading-relaxed text-[#5B6472]">
+              Type:{" "}
+              <strong className="capitalize text-[#111827]">{store.type}</strong>
+              <br />
+              Public quantities:{" "}
+              <strong className="text-[#111827]">
+                {store.settings.showQuantity ? "Shown" : "In stock / Out only"}
+              </strong>
+            </p>
+          )}
         </div>
 
         <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
@@ -54,12 +90,14 @@ export default function AdminMorePage() {
                 UP FSDA Licences
               </h2>
               <p className="text-[12px] text-[#5B6472]">
-                Holder: {store.licenceHolder.name}
+                Holder: {loading ? "Loading..." : (store?.licenceHolder.name ?? "—")}
               </p>
             </div>
           </div>
           <p className="tabular mt-3 text-[13px] text-[#5B6472]">
-            {store.licences.map((l) => l.number).join(" · ")}
+            {store?.licences.length
+              ? store.licences.map((l) => l.number).join(" · ")
+              : "—"}
           </p>
         </div>
 
@@ -73,13 +111,15 @@ export default function AdminMorePage() {
                 Appointed Pharmacist
               </h2>
               <p className="text-[12px] text-[#5B6472]">
-                {store.pharmacist?.name}
+                {loading
+                  ? "Loading..."
+                  : (store?.pharmacist?.name ?? "Not assigned")}
               </p>
             </div>
           </div>
           <p className="tabular mt-3 text-[13px] text-[#5B6472]">
-            Reg. No.: {store.pharmacist?.registrationNumber} · Photo shown once
-            consent is recorded.
+            Reg. No.: {store?.pharmacist?.registrationNumber ?? "—"} · Photo
+            shown once consent is recorded.
           </p>
         </div>
 

@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CategoriesDirectory } from "@/components/categories/CategoriesDirectory";
-import { MOCK_STORE } from "@/lib/mock-data";
+import { fetchPublicStore } from "@/lib/api/public";
 
 export const metadata: Metadata = {
-  title: `Categories — ${MOCK_STORE.name}`,
-  description: `Browse all pharmacy categories available at ${MOCK_STORE.name}.`,
+  title: "Categories — Kanpur Medical Store",
+  description: "Browse all pharmacy categories available at Kanpur Medical Store.",
 };
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  const store = await fetchPublicStore();
+  const storeName = store?.name ?? "Kanpur Medical Store";
+
   return (
     <div className="mx-auto max-w-[1380px] pt-8 pb-12 sm:pt-12 sm:pb-16">
       <Link
@@ -24,7 +27,7 @@ export default function CategoriesPage() {
         All Pharmacy Categories
       </h1>
       <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-[#5B6472]">
-        Explore curated categories at {MOCK_STORE.name}. Select any category to
+        Explore curated categories at {storeName}. Select any category to
         view matching medicines and weekly verified stock.
       </p>
 

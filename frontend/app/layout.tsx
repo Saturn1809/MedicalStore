@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { SiteMain } from "@/components/layout/SiteMain";
 import { SiteLoader } from "@/components/ui/SiteLoader";
+import { fetchPublicStore } from "@/lib/api/public";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -21,11 +22,13 @@ export const metadata: Metadata = {
     "Public UP FSDA pharmacy disclosure, drug licence details, registered pharmacist, and weekly updated stock at Kanpur Medical Store.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const store = await fetchPublicStore();
+
   return (
     <html lang="en" className={jakarta.variable}>
       <body className="min-h-dvh bg-white text-[#111827]">
@@ -33,7 +36,7 @@ export default function RootLayout({
         <StoreProvider>
           <SiteHeader />
           <SiteMain>{children}</SiteMain>
-          <SiteFooter />
+          <SiteFooter store={store} />
           <MobileBottomNav />
         </StoreProvider>
       </body>

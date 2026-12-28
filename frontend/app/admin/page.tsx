@@ -29,52 +29,11 @@ interface AdminMedicineRow {
   quantity: number;
 }
 
-const PREVIEW_ROWS: AdminMedicineRow[] = [
-  {
-    id: "m1",
-    sku: "DOLO-650",
-    brandName: "Dolo 650",
-    genericName: "Paracetamol 650mg",
-    manufacturer: "Micro Labs Ltd.",
-    packSize: "15s",
-    quantity: 42,
-  },
-  {
-    id: "m2",
-    sku: "PAN-40",
-    brandName: "Pantocid 40",
-    genericName: "Pantoprazole 40mg",
-    manufacturer: "Sun Pharma",
-    packSize: "15s",
-    quantity: 18,
-  },
-  {
-    id: "m3",
-    sku: "AZI-500",
-    brandName: "Azithral 500",
-    genericName: "Azithromycin 500mg",
-    manufacturer: "Alembic",
-    packSize: "5s",
-    quantity: 0,
-  },
-  {
-    id: "m4",
-    sku: "AUG-625",
-    brandName: "Augmentin 625 Duo",
-    genericName: "Amoxycillin + Clavulanate",
-    manufacturer: "GSK",
-    packSize: "10s",
-    quantity: 11,
-  },
-];
-
 export default function AdminStockPage() {
-  const [rows, setRows] = useState<AdminMedicineRow[]>(PREVIEW_ROWS);
-  const [isOfflinePreview, setIsOfflinePreview] = useState(true);
+  const [rows, setRows] = useState<AdminMedicineRow[]>([]);
+  const [isOfflinePreview, setIsOfflinePreview] = useState(false);
   const [search, setSearch] = useState("");
-  const [lastVerifiedAt, setLastVerifiedAt] = useState<string | null>(
-    "2026-12-22T09:30:00.000Z"
-  );
+  const [lastVerifiedAt, setLastVerifiedAt] = useState<string | null>(null);
   const [selected, setSelected] = useState<AdminMedicineRow | null>(null);
   const [mode, setMode] = useState<"adjust" | "set">("adjust");
   const [valueInput, setValueInput] = useState("1");
@@ -94,7 +53,7 @@ export default function AdminStockPage() {
       setIsOfflinePreview(false);
       setError(null);
     } catch {
-      // Backend may not be running locally yet; keep clean preview UI visible
+      setRows([]);
       setIsOfflinePreview(true);
     }
   }, []);
@@ -161,17 +120,8 @@ export default function AdminStockPage() {
     setError(null);
 
     if (isOfflinePreview) {
-      const nextQty =
-        mode === "set"
-          ? Math.max(0, numeric)
-          : Math.max(0, selected.quantity + numeric);
-      setRows((prev) =>
-        prev.map((r) => (r.id === selected.id ? { ...r, quantity: nextQty } : r))
-      );
-      setLastVerifiedAt(new Date().toISOString());
+      setError("Sign in at /admin/login to update live stock.");
       setSaving(false);
-      setSelected(null);
-      showToast("Stock saved");
       return;
     }
 
@@ -205,8 +155,7 @@ export default function AdminStockPage() {
 
   const handleVerifyNoChange = async () => {
     if (isOfflinePreview) {
-      setLastVerifiedAt(new Date().toISOString());
-      showToast("Stock marked verified");
+      setError("Sign in at /admin/login to verify stock.");
       return;
     }
     try {
@@ -233,11 +182,11 @@ export default function AdminStockPage() {
       {isOfflinePreview && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#1B3B5C]/20 bg-[#EEF3F7] px-4 py-3 text-[13px] text-[#1B3B5C]">
           <span>
-            Showing preview inventory — connect the Render backend and sign in at{" "}
+            Connect to the backend API and sign in at{" "}
             <a href="/admin/login" className="font-bold underline">
               /admin/login
             </a>{" "}
-            for live sync.
+            to load and manage live inventory.
           </span>
           <button
             type="button"

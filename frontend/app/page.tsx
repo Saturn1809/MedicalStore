@@ -4,13 +4,16 @@ import { CategoryAndDealsSections } from "@/components/sections/CategoryAndDeals
 import { RecentAndBentoSections } from "@/components/sections/RecentAndBentoSections";
 import { SocialAndTrustSections } from "@/components/sections/SocialAndTrustSections";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { fetchPublicStore } from "@/lib/api/public";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const store = await fetchPublicStore();
+
   return (
     <div className="pb-6">
-      <HeroSection />
+      <HeroSection store={store} />
       <ScrollReveal>
-        <FsdaDisclosureSection />
+        <FsdaDisclosureSection store={store} />
       </ScrollReveal>
       <ScrollReveal delay={0.04}>
         <CategoryAndDealsSections />
@@ -19,7 +22,7 @@ export default function HomePage() {
         <RecentAndBentoSections />
       </ScrollReveal>
       <ScrollReveal delay={0.04}>
-        <SocialAndTrustSections />
+        <SocialAndTrustSections store={store} />
       </ScrollReveal>
     </div>
   );
