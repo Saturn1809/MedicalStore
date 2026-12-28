@@ -77,7 +77,7 @@ async function seedMedicines(): Promise<void> {
       const manufacturer = MANUFACTURERS[(idx * 5) % MANUFACTURERS.length]!;
       const form = FORMS[(idx * 2) % FORMS.length]!;
       const packSize = PACK_SIZES[(idx * 4) % PACK_SIZES.length]!;
-      const brandName = `${prefix} ${strength} #${String(i).padStart(4, "0")}`;
+      const brandName = `${prefix} ${strength}`;
       const sku = `KMS-${String(i).padStart(5, "0")}`;
       const ptcPaise = 2500 + ((idx * 379) % 48000);
       const ptrPaise = Math.floor(ptcPaise * 0.78);

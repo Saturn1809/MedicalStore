@@ -15,6 +15,11 @@ import {
   X,
 } from "lucide-react";
 import { AdminShell, type AdminAuthUser } from "@/components/admin/AdminShell";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
+import {
+  DOSAGE_FORM_PRESETS,
+  getDosageFormPreset,
+} from "@/data/dosageForms";
 import {
   ApiClientError,
   apiRequest,
@@ -359,6 +364,8 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
 
   const inStockCount = rows.filter((r) => r.quantity > 0).length;
   const outCount = rows.length - inStockCount;
+
+  const activePreset = getDosageFormPreset(medForm.form);
 
   return (
     <div className="space-y-5">
@@ -844,10 +851,31 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
                   </p>
                 )}
 
+                {/* Product / Dosage Type selector placed first so all labels adapt immediately */}
+                <div>
+                  <label
+                    htmlFor="med-form-type"
+                    className="text-[12px] font-semibold text-[#111827]"
+                  >
+                    Product / Dosage Type *
+                  </label>
+                  <SelectDropdown
+                    id="med-form-type"
+                    className="mt-1"
+                    variant="accent"
+                    value={medForm.form || "Tablet"}
+                    options={DOSAGE_FORM_PRESETS.map((preset) => ({
+                      value: preset.value,
+                      label: preset.label,
+                    }))}
+                    onChange={(val) => setMedForm((f) => ({ ...f, form: val }))}
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-[12px] font-semibold text-[#111827]">
-                      Brand Name *
+                      {activePreset.brandLabel} *
                     </label>
                     <input
                       required
@@ -855,7 +883,7 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
                       onChange={(e) =>
                         setMedForm((f) => ({ ...f, brandName: e.target.value }))
                       }
-                      placeholder="Dolo 650"
+                      placeholder={activePreset.brandPlaceholder}
                       className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -876,7 +904,7 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
 
                 <div>
                   <label className="text-[12px] font-semibold text-[#111827]">
-                    Generic / Salt Name *
+                    {activePreset.genericLabel} *
                   </label>
                   <input
                     required
@@ -884,7 +912,7 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
                     onChange={(e) =>
                       setMedForm((f) => ({ ...f, genericName: e.target.value }))
                     }
-                    placeholder="Paracetamol 650mg"
+                    placeholder={activePreset.genericPlaceholder}
                     className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -903,52 +931,37 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
                           manufacturer: e.target.value,
                         }))
                       }
-                      placeholder="Micro Labs Ltd."
+                      placeholder={activePreset.manufacturerPlaceholder}
                       className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="text-[12px] font-semibold text-[#111827]">
-                      Pack Size
+                      {activePreset.packLabel}
                     </label>
                     <input
                       value={medForm.packSize}
                       onChange={(e) =>
                         setMedForm((f) => ({ ...f, packSize: e.target.value }))
                       }
-                      placeholder="Strip of 15"
+                      placeholder={activePreset.packPlaceholder}
                       className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[12px] font-semibold text-[#111827]">
-                      Strength
-                    </label>
-                    <input
-                      value={medForm.strength}
-                      onChange={(e) =>
-                        setMedForm((f) => ({ ...f, strength: e.target.value }))
-                      }
-                      placeholder="650mg"
-                      className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-semibold text-[#111827]">
-                      Dosage Form
-                    </label>
-                    <input
-                      value={medForm.form}
-                      onChange={(e) =>
-                        setMedForm((f) => ({ ...f, form: e.target.value }))
-                      }
-                      placeholder="Tablet / Syrup"
-                      className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
-                    />
-                  </div>
+                <div>
+                  <label className="text-[12px] font-semibold text-[#111827]">
+                    {activePreset.strengthLabel}
+                  </label>
+                  <input
+                    value={medForm.strength}
+                    onChange={(e) =>
+                      setMedForm((f) => ({ ...f, strength: e.target.value }))
+                    }
+                    placeholder={activePreset.strengthPlaceholder}
+                    className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

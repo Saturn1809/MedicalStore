@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Camera,
   FileBadge2,
   Plus,
   QrCode,
@@ -11,15 +12,45 @@ import {
   Store,
   Trash2,
   UserCheck,
+  X,
 } from "lucide-react";
 import { AdminShell, type AdminAuthUser } from "@/components/admin/AdminShell";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
 import type { PublicStoreDisclosure } from "@/lib/types";
+
+const PHARMACY_TYPE_OPTIONS = [
+  {
+    value: "retail",
+    label: "Retail Pharmacy",
+    description: "Standard UP FSDA retail disclosure",
+  },
+  {
+    value: "hospital",
+    label: "Hospital Pharmacy",
+    description: "Includes PTR & PTC pricing disclosure",
+  },
+] as const;
 
 interface LicenceDraft {
   number: string;
   form: string;
   validUntil: string;
+}
+
+interface MediaSignatureResponse {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  folder: string;
+  allowedFormats: readonly string[];
+  maxBytes: number;
+  signature: string;
+}
+
+interface PharmacistPhotoRef {
+  publicId: string;
+  version: number;
 }
 
 function toDateInput(iso: string): string {
@@ -53,6 +84,10 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
   const [phName, setPhName] = useState("");
   const [phReg, setPhReg] = useState("");
   const [phConsent, setPhConsent] = useState(false);
+  const [phPhotoRef, setPhPhotoRef] = useState<PharmacistPhotoRef | null>(null);
+  const [phPhotoPreview, setPhPhotoPreview] = useState<string | null>(null);
+  const [phPhotoChanged, setPhPhotoChanged] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingPh, setSavingPh] = useState(false);
 
   const showToast = (msg: string) => {
@@ -87,6 +122,16 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
         );
         setPhName(s.pharmacist?.name ?? "");
         setPhReg(s.pharmacist?.registrationNumber ?? "");
+        setPhPhotoRef(
+          s.pharmacist?.photo
+            ? {
+                publicId: s.pharmacist.photo.publicId,
+                version: s.pharmacist.photo.version,
+              }
+            : null
+        );
+        setPhPhotoPreview(s.pharmacist?.photo?.url ?? null);
+        setPhPhotoChanged(false);
         setLoading(false);
       })
       .catch((err) => {
@@ -150,6 +195,76 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
     }
   };
 
+  const handlePharmacistPhotoPick = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !isOwner) return;
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      setError("Please select a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Pharmacist photo must be 2 MB or smaller.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      const sigRes = await apiRequest<MediaSignatureResponse>(
+        "/media/signature",
+        {
+          method: "POST",
+          body: JSON.stringify({ purpose: "pharmacist" }),
+        }
+      );
+      const sig = sigRes.data;
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("api_key", sig.apiKey);
+      formData.append("timestamp", String(sig.timestamp));
+      formData.append("signature", sig.signature);
+      formData.append("folder", sig.folder);
+      formData.append("allowed_formats", sig.allowedFormats.join(","));
+
+      const uploadRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloudName)}/image/upload`,
+        { method: "POST", body: formData }
+      );
+      if (!uploadRes.ok) {
+        throw new Error("Photo upload failed.");
+      }
+
+      const uploaded = (await uploadRes.json()) as {
+        public_id: string;
+        version: number;
+        secure_url: string;
+      };
+      setPhPhotoRef({
+        publicId: uploaded.public_id,
+        version: uploaded.version,
+      });
+      setPhPhotoPreview(uploaded.secure_url);
+      setPhPhotoChanged(true);
+      showToast("Photo uploaded — click Update Pharmacist to save");
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.code === "MEDIA_NOT_CONFIGURED"
+            ? "Photo upload is not configured on the server yet (Cloudinary keys missing). You can still save pharmacist details without a photo."
+            : err.message
+          : "Could not upload pharmacist photo right now."
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleSavePharmacist = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isOwner) return;
@@ -163,8 +278,10 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
           name: phName.trim(),
           registrationNumber: phReg.trim(),
           photoConsentGiven: phConsent,
+          ...(phPhotoChanged ? { photo: phPhotoRef } : {}),
         }),
       });
+      setPhPhotoChanged(false);
       showToast("Pharmacist details updated");
     } catch (err) {
       setError(
@@ -231,20 +348,20 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
             />
           </div>
           <div>
-            <label className="text-[12px] font-semibold text-[#111827]">
+            <label
+              htmlFor="pharmacy-type"
+              className="text-[12px] font-semibold text-[#111827]"
+            >
               Pharmacy Type *
             </label>
-            <select
+            <SelectDropdown
+              id="pharmacy-type"
+              className="mt-1"
               disabled={!isOwner}
               value={type}
-              onChange={(e) =>
-                setType(e.target.value === "hospital" ? "hospital" : "retail")
-              }
-              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
-            >
-              <option value="retail">Retail Pharmacy</option>
-              <option value="hospital">Hospital Pharmacy (shows PTR/PTC)</option>
-            </select>
+              options={PHARMACY_TYPE_OPTIONS}
+              onChange={(val) => setType(val)}
+            />
           </div>
           <div>
             <label className="text-[12px] font-semibold text-[#111827]">
@@ -504,6 +621,70 @@ function AdminStoreContent({ user }: { user: AdminAuthUser }) {
               onChange={(e) => setPhReg(e.target.value)}
               className="tabular mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
             />
+          </div>
+        </div>
+
+        {/* Optional pharmacist photo upload */}
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-[#E5E7EB] bg-[#F6F7F8]/60 p-4">
+          <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+            {phPhotoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={phPhotoPreview}
+                alt="Pharmacist preview"
+                className="h-full w-full object-cover object-top"
+              />
+            ) : (
+              <Camera className="h-6 w-6 text-[#9CA3AF]" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[13px] font-semibold text-[#111827]">
+              Pharmacist Photograph{" "}
+              <span className="font-normal text-[#5B6472]">(optional)</span>
+            </p>
+            <p className="text-[12px] text-[#5B6472]">
+              JPG, PNG, or WebP up to 2 MB. Shown publicly only when display
+              consent is checked below.
+            </p>
+
+            {isOwner && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#1B3B5C]/30 bg-white px-4 text-[12px] font-semibold text-[#1B3B5C] transition-colors hover:border-[#1B3B5C] hover:bg-[#EEF3F7]">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={uploadingPhoto}
+                    onChange={(e) => void handlePharmacistPhotoPick(e)}
+                    className="sr-only"
+                  />
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>
+                    {uploadingPhoto
+                      ? "Uploading..."
+                      : phPhotoPreview
+                        ? "Change Photo"
+                        : "Upload Photo"}
+                  </span>
+                </label>
+
+                {phPhotoPreview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhPhotoRef(null);
+                      setPhPhotoPreview(null);
+                      setPhPhotoChanged(true);
+                    }}
+                    className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold text-[#B42318] hover:bg-red-50"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

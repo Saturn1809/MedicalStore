@@ -24,6 +24,7 @@ export default function AdminLoginPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -256,17 +257,35 @@ export default function AdminLoginPage() {
                 >
                   Confirm new password
                 </label>
-                <input
-                  id="confirm-password"
-                  type={showNewPassword ? "text" : "password"}
-                  required
-                  minLength={10}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="mt-1.5 h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-4 text-[15px] text-[#111827] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    required
+                    minLength={10}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] pr-12 pl-4 text-[15px] text-[#111827] focus:border-[#1B3B5C] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-[#5B6472] hover:text-[#111827]"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4.5 w-4.5" />
+                    ) : (
+                      <Eye className="h-4.5 w-4.5" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button
