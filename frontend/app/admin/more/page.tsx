@@ -2,34 +2,100 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   FileBadge2,
+  Plus,
   QrCode,
   ShieldCheck,
   Store,
+  Trash2,
   UserCheck,
-  Users,
 } from "lucide-react";
-import { AdminShell } from "@/components/admin/AdminShell";
-import { apiRequest } from "@/lib/api/client";
+import { AdminShell, type AdminAuthUser } from "@/components/admin/AdminShell";
+import { ApiClientError, apiRequest } from "@/lib/api/client";
 import type { PublicStoreDisclosure } from "@/lib/types";
 
-export default function AdminMorePage() {
+interface LicenceDraft {
+  number: string;
+  form: string;
+  validUntil: string;
+}
+
+function toDateInput(iso: string): string {
+  return iso ? iso.slice(0, 10) : "2030-03-31";
+}
+
+function AdminStoreContent({ user }: { user: AdminAuthUser }) {
+  const isOwner = user.role === "owner";
+
   const [store, setStore] = useState<PublicStoreDisclosure | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Store form state
+  const [name, setName] = useState("");
+  const [type, setType] = useState<"retail" | "hospital">("retail");
+  const [licenceHolder, setLicenceHolder] = useState("");
+  const [phone, setPhone] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [line1, setLine1] = useState("");
+  const [line2, setLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [district, setDistrict] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [showQuantity, setShowQuantity] = useState(false);
+  const [licences, setLicences] = useState<LicenceDraft[]>([]);
+  const [savingStore, setSavingStore] = useState(false);
+
+  // Pharmacist form state
+  const [phName, setPhName] = useState("");
+  const [phReg, setPhReg] = useState("");
+  const [phConsent, setPhConsent] = useState(false);
+  const [savingPh, setSavingPh] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
 
   useEffect(() => {
     let active = true;
     apiRequest<{ store: PublicStoreDisclosure }>("/store")
       .then((res) => {
         if (!active) return;
-        setStore(res.data.store);
+        const s = res.data.store;
+        setStore(s);
+        setName(s.name);
+        setType(s.type);
+        setLicenceHolder(s.licenceHolder.name);
+        setPhone(s.phone);
+        setWebsiteUrl(s.websiteUrl ?? "");
+        setLine1(s.address.line1);
+        setLine2(s.address.line2 ?? "");
+        setCity(s.address.city);
+        setDistrict(s.address.district);
+        setPincode(s.address.pincode);
+        setShowQuantity(s.settings.showQuantity);
+        setLicences(
+          s.licences.map((l) => ({
+            number: l.number,
+            form: l.form,
+            validUntil: toDateInput(l.validUntil),
+          }))
+        );
+        setPhName(s.pharmacist?.name ?? "");
+        setPhReg(s.pharmacist?.registrationNumber ?? "");
         setLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        setError("Sign in at /admin/login to view live store settings.");
+        setError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Failed to load store settings."
+        );
         setLoading(false);
       });
     return () => {
@@ -37,115 +103,434 @@ export default function AdminMorePage() {
     };
   }, []);
 
+  const handleSaveStore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwner) return;
+    setSavingStore(true);
+    setError(null);
+
+    try {
+      const payload = {
+        name: name.trim(),
+        type,
+        licenceHolder: { name: licenceHolder.trim() },
+        phone: phone.trim(),
+        websiteUrl: websiteUrl.trim() || undefined,
+        address: {
+          line1: line1.trim(),
+          line2: line2.trim() || undefined,
+          city: city.trim(),
+          district: district.trim(),
+          pincode: pincode.trim(),
+        },
+        settings: { showQuantity },
+        licences: licences
+          .filter((l) => l.number.trim() && l.form.trim() && l.validUntil)
+          .map((l) => ({
+            number: l.number.trim(),
+            form: l.form.trim(),
+            validUntil: new Date(`${l.validUntil}T00:00:00.000Z`).toISOString(),
+          })),
+      };
+
+      const res = await apiRequest<{ store: PublicStoreDisclosure }>("/store", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      setStore(res.data.store);
+      showToast("Store settings saved");
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to save store settings."
+      );
+    } finally {
+      setSavingStore(false);
+    }
+  };
+
+  const handleSavePharmacist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwner) return;
+    setSavingPh(true);
+    setError(null);
+
+    try {
+      await apiRequest("/pharmacist", {
+        method: "PUT",
+        body: JSON.stringify({
+          name: phName.trim(),
+          registrationNumber: phReg.trim(),
+          photoConsentGiven: phConsent,
+        }),
+      });
+      showToast("Pharmacist details updated");
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to update pharmacist details."
+      );
+    } finally {
+      setSavingPh(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-72 animate-pulse rounded-3xl border border-[#E5E7EB] bg-white" />
+        <div className="h-48 animate-pulse rounded-3xl border border-[#E5E7EB] bg-white" />
+      </div>
+    );
+  }
+
   return (
-    <AdminShell
-      title="Store & Settings"
-      subtitle="Licences, pharmacist consent, staff & counter QR"
-      role="owner"
-    >
+    <div className="space-y-6">
       {error && (
-        <div className="mb-4 rounded-2xl border border-[#1B3B5C]/20 bg-[#EEF3F7] px-4 py-3 text-[13px] text-[#1B3B5C]">
-          {error}{" "}
-          <Link href="/admin/login" className="font-bold underline">
-            Sign in
-          </Link>
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-[#B42318]"
+        >
+          {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
-              <Store className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-bold text-[#111827]">
-                Store Profile
-              </h2>
-              <p className="text-[12px] text-[#5B6472]">
-                {loading ? "Loading..." : (store?.name ?? "Unavailable")}
-              </p>
-            </div>
-          </div>
-          {store && (
-            <p className="mt-3 text-[13px] leading-relaxed text-[#5B6472]">
-              Type:{" "}
-              <strong className="capitalize text-[#111827]">{store.type}</strong>
-              <br />
-              Public quantities:{" "}
-              <strong className="text-[#111827]">
-                {store.settings.showQuantity ? "Shown" : "In stock / Out only"}
-              </strong>
+      {/* Store Profile & UP FSDA Licences */}
+      <form
+        onSubmit={handleSaveStore}
+        className="space-y-5 rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-7"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
+            <Store className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-[17px] font-bold text-[#111827]">
+              Store Profile &amp; UP FSDA Licences
+            </h2>
+            <p className="text-[12px] text-[#5B6472]">
+              Slug: <span className="font-mono">{store?.slug ?? "—"}</span>
+              {!isOwner && " · Read-only for staff accounts"}
             </p>
-          )}
+          </div>
         </div>
 
-        <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
-              <FileBadge2 className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-bold text-[#111827]">
-                UP FSDA Licences
-              </h2>
-              <p className="text-[12px] text-[#5B6472]">
-                Holder: {loading ? "Loading..." : (store?.licenceHolder.name ?? "—")}
-              </p>
-            </div>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Store Name *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
           </div>
-          <p className="tabular mt-3 text-[13px] text-[#5B6472]">
-            {store?.licences.length
-              ? store.licences.map((l) => l.number).join(" · ")
-              : "—"}
-          </p>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Pharmacy Type *
+            </label>
+            <select
+              disabled={!isOwner}
+              value={type}
+              onChange={(e) =>
+                setType(e.target.value === "hospital" ? "hospital" : "retail")
+              }
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            >
+              <option value="retail">Retail Pharmacy</option>
+              <option value="hospital">Hospital Pharmacy (shows PTR/PTC)</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Licence Holder Name *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={licenceHolder}
+              onChange={(e) => setLicenceHolder(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Phone Number *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="tabular mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
         </div>
 
-        <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
-              <UserCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-bold text-[#111827]">
-                Appointed Pharmacist
-              </h2>
-              <p className="text-[12px] text-[#5B6472]">
-                {loading
-                  ? "Loading..."
-                  : (store?.pharmacist?.name ?? "Not assigned")}
-              </p>
-            </div>
-          </div>
-          <p className="tabular mt-3 text-[13px] text-[#5B6472]">
-            Reg. No.: {store?.pharmacist?.registrationNumber ?? "—"} · Photo
-            shown once consent is recorded.
-          </p>
+        <div>
+          <label className="text-[12px] font-semibold text-[#111827]">
+            Public Website URL
+          </label>
+          <input
+            type="url"
+            disabled={!isOwner}
+            value={websiteUrl}
+            onChange={(e) => setWebsiteUrl(e.target.value)}
+            placeholder="https://www.kanpurmedicalstore.in"
+            className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+          />
         </div>
 
-        <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
-              <Users className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-bold text-[#111827]">
-                Staff Accounts
-              </h2>
-              <p className="text-[12px] text-[#5B6472]">
-                One account per person, role-gated
-              </p>
-            </div>
+        {/* Address */}
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Premises Address Line 1 *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={line1}
+              onChange={(e) => setLine1(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
           </div>
-          <p className="mt-3 text-[13px] text-[#5B6472]">
-            Staff can update stock and verify counts. Only owners can manage
-            imports, settings, and users.
-          </p>
+          <div className="sm:col-span-2">
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Address Line 2 (landmark)
+            </label>
+            <input
+              disabled={!isOwner}
+              value={line2}
+              onChange={(e) => setLine2(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              City *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              District *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Pincode *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              pattern="[1-9][0-9]{5}"
+              value={pincode}
+              onChange={(e) => setPincode(e.target.value)}
+              className="tabular mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
         </div>
-      </div>
+
+        {/* Licences */}
+        <div className="space-y-3 border-t border-[#E5E7EB] pt-4">
+          <div className="flex items-center justify-between">
+            <p className="inline-flex items-center gap-2 text-[13px] font-bold text-[#111827]">
+              <FileBadge2 className="h-4 w-4 text-[#1B3B5C]" />
+              Drug Licences
+            </p>
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLicences((prev) => [
+                    ...prev,
+                    { number: "", form: "Form 20 (Retail)", validUntil: "2030-03-31" },
+                  ])
+                }
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#EEF3F7] px-3 text-[12px] font-semibold text-[#1B3B5C]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Licence
+              </button>
+            )}
+          </div>
+
+          {licences.map((lic, idx) => (
+            <div
+              key={idx}
+              className="grid grid-cols-1 gap-2 rounded-2xl bg-[#F6F7F8] p-3 sm:grid-cols-12"
+            >
+              <input
+                required
+                disabled={!isOwner}
+                placeholder="Licence number"
+                value={lic.number}
+                onChange={(e) =>
+                  setLicences((prev) =>
+                    prev.map((item, i) =>
+                      i === idx ? { ...item, number: e.target.value } : item
+                    )
+                  )
+                }
+                className="tabular h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-[13px] sm:col-span-5"
+              />
+              <input
+                required
+                disabled={!isOwner}
+                placeholder="Form 20 (Retail)"
+                value={lic.form}
+                onChange={(e) =>
+                  setLicences((prev) =>
+                    prev.map((item, i) =>
+                      i === idx ? { ...item, form: e.target.value } : item
+                    )
+                  )
+                }
+                className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-[13px] sm:col-span-4"
+              />
+              <div className="flex items-center gap-2 sm:col-span-3">
+                <input
+                  type="date"
+                  required
+                  disabled={!isOwner}
+                  value={lic.validUntil}
+                  onChange={(e) =>
+                    setLicences((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, validUntil: e.target.value } : item
+                      )
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-[12px]"
+                />
+                {isOwner && licences.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Remove licence"
+                    onClick={() =>
+                      setLicences((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#B42318] hover:bg-red-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <label className="flex items-center gap-2.5 text-[13px] font-medium text-[#111827]">
+          <input
+            type="checkbox"
+            disabled={!isOwner}
+            checked={showQuantity}
+            onChange={(e) => setShowQuantity(e.target.checked)}
+            className="h-4 w-4 rounded accent-[#1B3B5C]"
+          />
+          <span>Show exact pack quantities publicly (unchecked = In stock / Out only)</span>
+        </label>
+
+        {isOwner && (
+          <button
+            type="submit"
+            disabled={savingStore}
+            className="h-11 rounded-full bg-[#1B3B5C] px-7 text-[14px] font-semibold text-white hover:bg-[#132B43] disabled:opacity-60"
+          >
+            {savingStore ? "Saving..." : "Save Store Profile"}
+          </button>
+        )}
+      </form>
+
+      {/* Appointed Pharmacist */}
+      <form
+        onSubmit={handleSavePharmacist}
+        className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-5 sm:p-7"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3F7] text-[#1B3B5C]">
+            <UserCheck className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-[17px] font-bold text-[#111827]">
+              Appointed Registered Pharmacist
+            </h2>
+            <p className="text-[12px] text-[#5B6472]">
+              Displayed publicly for UP FSDA compliance verification
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              Pharmacist Name *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={phName}
+              onChange={(e) => setPhName(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold text-[#111827]">
+              UPPC Registration Number *
+            </label>
+            <input
+              required
+              disabled={!isOwner}
+              value={phReg}
+              onChange={(e) => setPhReg(e.target.value)}
+              className="tabular mt-1 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F6F7F8] px-3.5 text-[14px] focus:border-[#1B3B5C] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2.5 text-[13px] font-medium text-[#111827]">
+          <input
+            type="checkbox"
+            disabled={!isOwner}
+            checked={phConsent}
+            onChange={(e) => setPhConsent(e.target.checked)}
+            className="h-4 w-4 rounded accent-[#1B3B5C]"
+          />
+          <span>Pharmacist photo display consent recorded</span>
+        </label>
+
+        {isOwner && (
+          <button
+            type="submit"
+            disabled={savingPh}
+            className="h-11 rounded-full bg-[#1B3B5C] px-7 text-[14px] font-semibold text-white hover:bg-[#132B43] disabled:opacity-60"
+          >
+            {savingPh ? "Saving..." : "Update Pharmacist"}
+          </button>
+        )}
+      </form>
 
       {/* Counter QR Card */}
-      <div className="mt-6 flex flex-col items-start justify-between gap-5 rounded-3xl bg-[#1B3B5C] p-6 text-white sm:flex-row sm:items-center">
+      <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-[#1B3B5C] p-6 text-white sm:flex-row sm:items-center">
         <div className="flex items-start gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E8B84B] text-[#111827]">
             <QrCode className="h-8 w-8" />
@@ -167,6 +552,30 @@ export default function AdminMorePage() {
           <span>Preview Public Page</span>
         </Link>
       </div>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#111827] px-5 py-2.5 text-[13px] font-semibold text-white shadow-lg lg:bottom-8"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default function AdminMorePage() {
+  return (
+    <AdminShell
+      title="Store & Settings"
+      subtitle="Licences, premises, pharmacist consent & counter QR"
+    >
+      {(user) => <AdminStoreContent user={user} />}
     </AdminShell>
   );
 }

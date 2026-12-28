@@ -44,7 +44,7 @@ export function createSessionMiddleware(config: EnvConfig): RequestHandler {
     cookie: {
       httpOnly: true,
       secure: config.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: config.NODE_ENV === "production" ? "none" : "lax",
       maxAge: IDLE_TIMEOUT_MS,
     },
   });

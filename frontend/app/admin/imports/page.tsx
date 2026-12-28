@@ -89,7 +89,7 @@ export default function AdminImportsPage() {
     <AdminShell
       title="Bulk Import"
       subtitle="Upload weekly CSV or XLSX inventory sheets"
-      role="owner"
+      requireOwner
     >
       <form
         onSubmit={handleUpload}
