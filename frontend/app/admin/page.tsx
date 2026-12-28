@@ -828,9 +828,9 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-xl sm:rounded-3xl"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex shrink-0 items-center justify-between border-b border-[#E5E7EB]/70 px-6 py-4">
                 <h2 className="text-[18px] font-bold text-[#111827]">
                   {editingMed ? "Edit Medicine" : "Add New Medicine"}
                 </h2>
@@ -844,7 +844,7 @@ function AdminStockContent({ user }: { user: AdminAuthUser }) {
                 </button>
               </div>
 
-              <form onSubmit={handleSaveMedicine} className="mt-4 space-y-3.5">
+              <form onSubmit={handleSaveMedicine} className="custom-scrollbar space-y-3.5 overflow-y-auto px-6 py-5">
                 {medError && (
                   <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-[#B42318]">
                     {medError}

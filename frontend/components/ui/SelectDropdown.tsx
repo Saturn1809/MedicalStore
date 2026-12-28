@@ -94,7 +94,7 @@ export function SelectDropdown<T extends string = string>({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.14 }}
-            className="absolute right-0 left-0 z-50 mt-1.5 max-h-64 overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,0.12)]"
+            className="custom-scrollbar absolute right-0 left-0 z-50 mt-1.5 max-h-64 overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,0.12)]"
           >
             {options.map((opt) => {
               const isSelected = opt.value === value;

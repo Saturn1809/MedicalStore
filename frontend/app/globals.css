@@ -79,6 +79,32 @@ body {
   scrollbar-width: none;
 }
 
+/* Slim rounded scrollbar for modals & dropdown popovers */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(27, 59, 92, 0.22) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(27, 59, 92, 0.22);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(27, 59, 92, 0.4);
+}
+.custom-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 :focus-visible {
   outline: 2px solid var(--emerald);
   outline-offset: 2px;
