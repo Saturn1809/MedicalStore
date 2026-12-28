@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { StoreProvider } from "@/components/commerce/StoreProvider";
@@ -22,13 +23,16 @@ export const metadata: Metadata = {
     "Public UP FSDA pharmacy disclosure, drug licence details, registered pharmacist, and weekly updated stock at Kanpur Medical Store.",
 };
 
-export default async function RootLayout({
+async function SiteFooterServer() {
+  const store = await fetchPublicStore();
+  return <SiteFooter store={store} />;
+}
+
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const store = await fetchPublicStore();
-
   return (
     <html lang="en" className={jakarta.variable}>
       <body className="min-h-dvh bg-white text-[#111827]">
@@ -36,7 +40,9 @@ export default async function RootLayout({
         <StoreProvider>
           <SiteHeader />
           <SiteMain>{children}</SiteMain>
-          <SiteFooter store={store} />
+          <Suspense fallback={null}>
+            <SiteFooterServer />
+          </Suspense>
           <MobileBottomNav />
         </StoreProvider>
       </body>

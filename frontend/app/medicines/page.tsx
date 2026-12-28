@@ -17,9 +17,7 @@ interface MedicinesPageProps {
   searchParams: Promise<{ q?: string }>;
 }
 
-export default async function MedicinesPage({
-  searchParams,
-}: MedicinesPageProps) {
+async function MedicinesContent({ searchParams }: MedicinesPageProps) {
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
 
@@ -33,6 +31,28 @@ export default async function MedicinesPage({
   ]);
 
   return (
+    <>
+      <p className="tabular mt-1.5 text-[14px] font-medium text-[#5B6472]">
+        {store?.stockVerifiedAt
+          ? `Stock last verified ${formatShortDate(store.stockVerifiedAt)} · Live catalog from database`
+          : "Live catalog from database"}
+      </p>
+
+      <div className="mt-6">
+        <MedicineBrowser
+          initialMedicines={initialPage.medicines}
+          initialNextCursor={initialPage.nextCursor}
+          initialQuery={query}
+          storeType={store?.type ?? "retail"}
+          showQuantity={store?.settings.showQuantity ?? false}
+        />
+      </div>
+    </>
+  );
+}
+
+export default function MedicinesPage({ searchParams }: MedicinesPageProps) {
+  return (
     <div className="mx-auto max-w-[960px] pt-8 pb-10 sm:pt-12 sm:pb-14">
       <Link
         href="/"
@@ -45,23 +65,16 @@ export default async function MedicinesPage({
       <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-[#111827] sm:text-[36px]">
         Medicines &amp; Stock
       </h1>
-      <p className="tabular mt-1.5 text-[14px] font-medium text-[#5B6472]">
-        {store?.stockVerifiedAt
-          ? `Stock last verified ${formatShortDate(store.stockVerifiedAt)} · Live catalog from database`
-          : "Live catalog from database"}
-      </p>
 
-      <div className="mt-6">
-        <Suspense fallback={<MedicineListSkeleton rows={10} />}>
-          <MedicineBrowser
-            initialMedicines={initialPage.medicines}
-            initialNextCursor={initialPage.nextCursor}
-            initialQuery={query}
-            storeType={store?.type ?? "retail"}
-            showQuantity={store?.settings.showQuantity ?? false}
-          />
-        </Suspense>
-      </div>
+      <Suspense
+        fallback={
+          <div className="mt-6">
+            <MedicineListSkeleton rows={10} />
+          </div>
+        }
+      >
+        <MedicinesContent searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
