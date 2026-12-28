@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  /* Primary Palette — Master Prompt */
+  --emerald: #1B3B5C;
+  --emerald-dark: #132B43;
+  --mint: #EEF3F7;
+  --mint-deep: #E2EBF2;
+  --lime: #E8B84B;
+  --lime-hover: #D9A73A;
+  --canvas: #ffffff;
+  --studio: #f6f7f8;
+  --border-crisp: #e5e7eb;
+  --teal: #2C5E8A;
+  --ice: #e6f2f8;
+  --ink: #111827;
+  --muted: #5b6472;
+
+  /* Compatibility tokens for /licence, /visit, /medicines */
+  --color-base: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-sage: #EEF3F7;
+  --color-peach: #fdf3ec;
+  --color-sky: #e6f2f8;
+  --color-butter: #f7f9d4;
+  --color-ink: #111827;
+  --color-muted: #5b6472;
+  --color-action: #1B3B5C;
+  --color-action-hover: #132B43;
+  --color-line: #e5e7eb;
+  --color-ok: #1B3B5C;
+  --color-no: #b42318;
+}
+
+@theme inline {
+  --color-emerald-brand: var(--emerald);
+  --color-emerald-brand-dark: var(--emerald-dark);
+  --color-mint: var(--mint);
+  --color-mint-deep: var(--mint-deep);
+  --color-lime-accent: var(--lime);
+  --color-studio: var(--studio);
+  --color-ice: var(--ice);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  margin: 0;
+  min-height: 100dvh;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.licence-sheet {
+  background-color: var(--canvas);
+  border: 1px solid var(--emerald);
+  box-shadow: inset 0 0 0 4px var(--canvas), inset 0 0 0 5px var(--border-crisp);
+}
+
+/* Scrollbar polish for horizontal category strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--emerald);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
